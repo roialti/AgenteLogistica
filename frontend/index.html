@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agente de Logística · SEGCAL</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header>
+  <div><strong>Agente de Logística</strong> · SEGCAL <span class="sub">GE703 · Grupo 3 · SmartClic sigue siendo el sistema oficial</span></div>
+  <div id="estado" class="sub"></div>
+</header>
+
+<main>
+  <section id="chat" aria-live="polite"></section>
+
+  <section id="tags">
+    <button data-tag="pedidos">Pedidos</button>
+    <button data-tag="guias">Guías</button>
+    <button data-tag="alertas">Alertas</button>
+    <button data-tag="agenda">Agenda de hoy</button>
+    <button data-tag="stock_bajo">Stock bajo</button>
+    <button data-tag="reposicion">Reposición</button>
+    <button data-tag="transito">Compras en tránsito</button>
+    <button data-tag="contingencia">Contingencia</button>
+    <button data-tag="pedido" data-pide="oc">Consultar pedido</button>
+    <button data-tag="producto" data-pide="producto">Consultar producto</button>
+    <button id="btn-pdf" class="acento">Subir PDF</button>
+    <button id="btn-revisar" class="acento">Revisar ahora</button>
+    <button id="btn-manual" class="gris">Acciones manuales</button>
+  </section>
+
+  <form id="form-chat" autocomplete="off">
+    <input id="texto" placeholder="Escribe tu pregunta… ej.: ¿en qué estado está la OC 2393?" aria-label="Mensaje">
+    <button type="submit">Enviar</button>
+  </form>
+
+  <datalist id="lista-productos"></datalist>
+
+  <dialog id="dlg-pedir">
+    <form method="dialog" id="form-pedir">
+      <label id="lbl-pedir"></label>
+      <input id="valor-pedir" list="lista-productos" autocomplete="off">
+      <menu><button value="cancel" class="gris">Cancelar</button><button value="ok">Consultar</button></menu>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-pdf">
+    <form method="dialog" id="form-pdf">
+      <label>Tipo de documento</label>
+      <select id="pdf-tipo"><option value="oc">Orden de compra (OC)</option><option value="guia">Guía de remisión</option></select>
+      <label>Archivo PDF</label>
+      <input type="file" id="pdf-archivo" accept="application/pdf">
+      <menu><button value="cancel" class="gris">Cancelar</button><button value="ok">Leer documento</button></menu>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-manual">
+    <div class="manual">
+      <h3>Acciones manuales (piden confirmación y quedan en la bitácora)</h3>
+      <fieldset><legend>Reprogramar entrega (respaldo de Ventas)</legend>
+        <input id="rp-oc" placeholder="N° de OC"><input id="rp-fecha" type="date"><input id="rp-por" placeholder="Acordado por"><input id="rp-motivo" placeholder="Motivo (opcional)">
+        <button data-accion="reprogramar">Registrar</button></fieldset>
+      <fieldset><legend>Registrar compra a proveedor</legend>
+        <input id="cp-prov" placeholder="Proveedor (nombre o RUC)"><input id="cp-prod" list="lista-productos" placeholder="Producto"><input id="cp-cant" type="number" min="1" placeholder="Cantidad"><input id="cp-fecha" type="date" title="Fecha prometida">
+        <button data-accion="compra">Registrar</button></fieldset>
+      <fieldset><legend>Marcar recepción de compra</legend>
+        <input id="rc-id" type="number" placeholder="N° de compra"><input id="rc-fecha" type="date">
+        <button data-accion="recepcion">Registrar</button></fieldset>
+      <fieldset><legend>Simulador de Ventas (demo)</legend>
+        <input id="sv-oc" placeholder="N° de OC"><input id="sv-fecha" type="date">
+        <button data-accion="simular">Enviar «pedido_reprogramado»</button></fieldset>
+      <menu><button value="cancel" class="gris">Cerrar</button></menu>
+    </div>
+  </dialog>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

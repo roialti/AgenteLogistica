@@ -1,0 +1,36 @@
+Convierte la orden de compra adjunta en un archivo Excel (.xlsx) con una sola hoja llamada "Orden de Compra".
+
+COLUMNAS (en este orden exacto, como encabezados):
+ID ORDEN | CLIENTE RUC | NOMBRE CLIENTE | ID PRODUCTO | CANTIDAD | UNIDAD | DESCRIPCIÓN PRODUCTO | PRECIO X UNIDAD | PRECIO TOTAL | FECHA ORDEN | FECHA ENTREGA
+
+REGLAS DE DATOS:
+- Una fila por cada ítem de la orden, incluyendo los de todas las páginas.
+- Los datos de cabecera (ID ORDEN, RUC, nombre del cliente, fechas) se repiten en cada fila.
+- El cliente es quien emite la orden de compra; el proveedor se menciona solo en una nota al pie.
+- ID PRODUCTO y CLIENTE RUC como texto (para no perder ceros iniciales).
+- CANTIDAD como número entero; UNIDAD tal como aparece (Par, und, etc.).
+- Respeta la descripción completa del producto, uniendo las líneas que estén cortadas.
+- Fechas como fecha real de Excel, formato dd/mm/yyyy.
+- PRECIO TOTAL como fórmula: =ROUND(CANTIDAD*PRECIO X UNIDAD, 2).
+- Los precios son los valores de la orden (indica si son sin IGV).
+
+TOTALES (debajo de la tabla, con una fila de separación):
+- SUBTOTAL = SUM de PRECIO TOTAL
+- IGV 18% = ROUND(subtotal*0.18, 2)
+- TOTAL = subtotal + IGV
+- Verifica que coincidan con los totales impresos en la orden y avísame si hay diferencias.
+
+DISEÑO:
+- Fuente Arial 10 en toda la hoja.
+- Encabezado: fondo azul oscuro (#1F4E78), texto blanco en negrita, centrado, con ajuste de texto.
+- Bordes finos grises en todas las celdas de la tabla.
+- Precio unitario con 4 decimales (#,##0.0000); precio total con 2 decimales (#,##0.00).
+- Descripción con ajuste de texto y alineada arriba.
+- Ancho de columnas ajustado al contenido (descripción ancha, ~70).
+- Fila de encabezado inmovilizada y filtros automáticos activados.
+- Filas de totales en negrita, alineadas a la derecha en la columna de descripción.
+- Nota al pie en cursiva tamaño 9 con el proveedor y su RUC.
+
+ENTREGA:
+- Recalcula las fórmulas y confirma que no haya errores.
+- Nombra el archivo: Orden_Compra_[ID ORDEN].xlsx

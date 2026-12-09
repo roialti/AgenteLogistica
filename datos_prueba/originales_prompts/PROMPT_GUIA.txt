@@ -1,0 +1,31 @@
+Convierte la guía de remisión adjunta en un archivo Excel (.xlsx) con una sola hoja llamada "Guía de Remisión".
+
+COLUMNAS (en este orden exacto, como encabezados):
+ID GUIA | ID ORDEN | CLIENTE RUC | NOMBRE CLIENTE | ID PRODUCTO | CANTIDAD | UNIDAD | DESCRIPCIÓN PRODUCTO | FECHA ENTREGA
+
+REGLAS DE DATOS:
+- Una fila por cada ítem de la guía, incluyendo los de todas las páginas.
+- Los datos de cabecera (ID GUIA, ID ORDEN, RUC, nombre del cliente, fecha) se repiten en cada fila.
+- ID GUIA: serie y correlativo completos de la guía (ej. T001-00001168).
+- ID ORDEN: sale del apartado OBSERVACIONES de la guía, donde aparece como "OC ####" (ej. "OC 2393"). Conviértelo al formato de la orden de compra: año de la fecha de emisión de la guía + guion + número con 6 dígitos (ej. "OC 2393" emitida en 2026 → 2026-002393). Guárdalo como texto.
+- Si la observación no trae un número de OC, o trae más de uno, deja la celda vacía (o pon todos separados por coma) y resáltala en amarillo.
+- El cliente es el DESTINATARIO de la guía; el remitente (quien emite la guía) se menciona solo en una nota al pie, con su RUC.
+- ID PRODUCTO y CLIENTE RUC como texto (para no perder ceros iniciales).
+- CANTIDAD como número entero; UNIDAD tal como aparece en la guía (PAR, UNIDAD, etc.).
+- Respeta la descripción completa del producto, uniendo las líneas que estén cortadas.
+- FECHA ENTREGA = fecha de inicio de traslado, como fecha real de Excel con formato dd/mm/yyyy.
+- Si la guía tiene observaciones, inclúyelas completas, tal como aparecen, en la nota al pie (ej. "OC 2393 ATACOCHA").
+- No inventes datos: si algún código o texto no se lee con claridad en el escaneo, resáltalo con relleno amarillo en esa celda y avísame al final cuáles son para verificarlos.
+
+DISEÑO:
+- Fuente Arial 10 en toda la hoja.
+- Encabezado: fondo azul oscuro (#1F4E78), texto blanco en negrita, centrado, con ajuste de texto.
+- Bordes finos grises en todas las celdas de la tabla.
+- Cantidad con formato numérico entero; fecha con formato dd/mm/yyyy.
+- Descripción con ajuste de texto y alineada arriba.
+- Ancho de columnas ajustado al contenido (descripción ancha, ~65).
+- Fila de encabezado inmovilizada y filtros automáticos activados.
+- Debajo de la tabla, con una fila de separación, notas en cursiva tamaño 9: remitente y RUC, observaciones completas, y la leyenda de las celdas en amarillo.
+
+ENTREGA:
+- Nombra el archivo: Guia_Remision_[ID GUIA].xlsx

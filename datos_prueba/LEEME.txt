@@ -1,0 +1,15 @@
+Datos de prueba (FICTICIOS, declarados como tales).
+
+Incluidos:
+  CATÁLOGO_PRODUCTOS.xlsx     166 filas (ID + descripción; los ID se repiten, la clave es ID + descripción)
+  INVENTARIO_PRODUCTOS.xlsx   166 filas: stock actual, mínimo y estado (foto de SmartClic)
+  PROVEEDORES.xlsx            10 proveedores, plazo de 3 a 10 días (promedio 7)
+  Supuestos_Abastecimiento_SEGCAL.xlsx   SINTÉTICO (original del grupo): mapa producto→proveedor (hoja
+                              «Mapa Producto-Proveedor») e historial de 50 compras (hoja «Historial de Compras»).
+                              No es de SEGCAL. Si el archivo no está, el seed genera uno equivalente (semilla 703).
+  originales_prompts/         PROMPT_OC.txt y PROMPT_GUIA.txt originales del grupo (referencia)
+
+Carga:  docker compose run --rm app python -m db.seed --reset
+
+Las OC y guías en PDF NO se cargan con el seed: se suben desde el chat con «Subir PDF».
+Si el repositorio es público, sube solo PDF anónimos (carpeta datos_prueba/anonimos/).
