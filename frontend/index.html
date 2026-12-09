@@ -1,80 +1,170 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agente de Logística · SEGCAL</title>
-<link rel="stylesheet" href="/static/styles.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agente de Logística · SEGCAL</title>
+  <meta name="theme-color" content="#176b3a">
+  <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-<header>
-  <div><strong>Agente de Logística</strong> · SEGCAL <span class="sub">GE703 · Grupo 3 · SmartClic sigue siendo el sistema oficial</span></div>
-  <div id="estado" class="sub"></div>
-</header>
+  <a class="salto" href="#contenido">Saltar al contenido</a>
 
-<main>
-  <section id="chat" aria-live="polite"></section>
-
-  <section id="tags">
-    <button data-tag="pedidos">Pedidos</button>
-    <button data-tag="guias">Guías</button>
-    <button data-tag="alertas">Alertas</button>
-    <button data-tag="agenda">Agenda de hoy</button>
-    <button data-tag="stock_bajo">Stock bajo</button>
-    <button data-tag="reposicion">Reposición</button>
-    <button data-tag="transito">Compras en tránsito</button>
-    <button data-tag="contingencia">Contingencia</button>
-    <button data-tag="pedido" data-pide="oc">Consultar pedido</button>
-    <button data-tag="producto" data-pide="producto">Consultar producto</button>
-    <button id="btn-pdf" class="acento">Subir PDF</button>
-    <button id="btn-revisar" class="acento">Revisar ahora</button>
-    <button id="btn-manual" class="gris">Acciones manuales</button>
-  </section>
-
-  <form id="form-chat" autocomplete="off">
-    <input id="texto" placeholder="Escribe tu pregunta… ej.: ¿en qué estado está la OC 2393?" aria-label="Mensaje">
-    <button type="submit">Enviar</button>
-  </form>
-
-  <datalist id="lista-productos"></datalist>
-
-  <dialog id="dlg-pedir">
-    <form method="dialog" id="form-pedir">
-      <label id="lbl-pedir"></label>
-      <input id="valor-pedir" list="lista-productos" autocomplete="off">
-      <menu><button value="cancel" class="gris">Cancelar</button><button value="ok">Consultar</button></menu>
-    </form>
-  </dialog>
-
-  <dialog id="dlg-pdf">
-    <form method="dialog" id="form-pdf">
-      <label>Tipo de documento</label>
-      <select id="pdf-tipo"><option value="oc">Orden de compra (OC)</option><option value="guia">Guía de remisión</option></select>
-      <label>Archivo PDF</label>
-      <input type="file" id="pdf-archivo" accept="application/pdf">
-      <menu><button value="cancel" class="gris">Cancelar</button><button value="ok">Leer documento</button></menu>
-    </form>
-  </dialog>
-
-  <dialog id="dlg-manual">
-    <div class="manual">
-      <h3>Acciones manuales (piden confirmación y quedan en la bitácora)</h3>
-      <fieldset><legend>Reprogramar entrega (respaldo de Ventas)</legend>
-        <input id="rp-oc" placeholder="N° de OC"><input id="rp-fecha" type="date"><input id="rp-por" placeholder="Acordado por"><input id="rp-motivo" placeholder="Motivo (opcional)">
-        <button data-accion="reprogramar">Registrar</button></fieldset>
-      <fieldset><legend>Registrar compra a proveedor</legend>
-        <input id="cp-prov" placeholder="Proveedor (nombre o RUC)"><input id="cp-prod" list="lista-productos" placeholder="Producto"><input id="cp-cant" type="number" min="1" placeholder="Cantidad"><input id="cp-fecha" type="date" title="Fecha prometida">
-        <button data-accion="compra">Registrar</button></fieldset>
-      <fieldset><legend>Marcar recepción de compra</legend>
-        <input id="rc-id" type="number" placeholder="N° de compra"><input id="rc-fecha" type="date">
-        <button data-accion="recepcion">Registrar</button></fieldset>
-      <fieldset><legend>Simulador de Ventas (demo)</legend>
-        <input id="sv-oc" placeholder="N° de OC"><input id="sv-fecha" type="date">
-        <button data-accion="simular">Enviar «pedido_reprogramado»</button></fieldset>
-      <menu><button value="cancel" class="gris">Cerrar</button></menu>
+  <header class="barra">
+    <div class="marca-grupo">
+      <a class="marca" href="/" aria-label="SEGCAL, inicio">
+        <span class="marca-logo"><img src="/static/logo-segcal.jpg" alt="Logo SEGCAL"></span>
+        <span class="marca-texto">
+          <strong>Agente de Logística</strong>
+          <small>Abastecimiento, inventario y despachos</small>
+        </span>
+      </a>
+      <span class="sistema-etiqueta">Operaciones internas</span>
     </div>
-  </dialog>
-</main>
-<script src="/static/app.js"></script>
+    <div class="sesion">
+      <span id="estado" class="quien">Conectando con el sistema…</span>
+    </div>
+  </header>
+
+  <main id="contenido">
+    <h1>Asistente de Logística</h1>
+
+    <aside class="aviso-datos aviso-empresa" role="note">
+      <span class="aviso-icono" aria-hidden="true">✓</span>
+      <span><strong>Control logístico SEGCAL.</strong> SmartClic sigue siendo el sistema oficial; toda modificación o registro requiere tu confirmación previa.</span>
+    </aside>
+
+    <section class="chat" aria-label="Conversación con el asistente de logística">
+      <div id="chat" class="mensajes" role="log" aria-live="polite"></div>
+
+      <div class="controles">
+        <div id="tags" class="botones">
+          <button type="button" class="chip" data-tag="pedidos">Pedidos</button>
+          <button type="button" class="chip" data-tag="guias">Guías</button>
+          <button type="button" class="chip" data-tag="alertas">Alertas</button>
+          <button type="button" class="chip" data-tag="agenda">Agenda de hoy</button>
+          <button type="button" class="chip" data-tag="stock_bajo">Stock bajo</button>
+          <button type="button" class="chip" data-tag="reposicion">Reposición</button>
+          <button type="button" class="chip" data-tag="transito">Compras en tránsito</button>
+          <button type="button" class="chip" data-tag="contingencia">Contingencia</button>
+          <button type="button" class="chip" data-tag="pedido" data-pide="oc">Consultar pedido</button>
+          <button type="button" class="chip" data-tag="producto" data-pide="producto">Consultar producto</button>
+          <button type="button" id="btn-pdf" class="chip chip-acento">📄 Subir PDF</button>
+          <button type="button" id="btn-revisar" class="chip chip-acento">🔔 Revisar alertas</button>
+          <button type="button" id="btn-manual" class="chip chip-secundario">⚙ Acciones manuales</button>
+        </div>
+
+        <form id="form-chat" class="entrada" autocomplete="off">
+          <label class="solo-lector" for="texto">Escribe tu consulta logística</label>
+          <input id="texto" type="text" placeholder="Escribe tu pregunta… ej.: ¿en qué estado está la OC 2393?" aria-label="Mensaje">
+          <button type="submit" class="primario">Enviar</button>
+        </form>
+      </div>
+    </section>
+
+    <datalist id="lista-productos"></datalist>
+
+    <!-- Diálogo para consultar OC o Producto -->
+    <dialog id="dlg-pedir">
+      <form method="dialog" id="form-pedir">
+        <h3 id="titulo-pedir">Consulta rápida</h3>
+        <label id="lbl-pedir" for="valor-pedir"></label>
+        <input id="valor-pedir" list="lista-productos" autocomplete="off">
+        <menu>
+          <button type="submit" value="cancel" class="secundario-verde">Cancelar</button>
+          <button type="submit" value="ok" class="primario">Consultar</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <!-- Diálogo para subir PDF (OC o Guía) -->
+    <dialog id="dlg-pdf">
+      <form method="dialog" id="form-pdf">
+        <h3>Lectura de documento PDF</h3>
+        <label for="pdf-tipo">Tipo de documento</label>
+        <select id="pdf-tipo">
+          <option value="oc">Orden de compra (OC)</option>
+          <option value="guia">Guía de remisión</option>
+        </select>
+        <label for="pdf-archivo">Archivo PDF</label>
+        <input type="file" id="pdf-archivo" accept="application/pdf">
+        <menu>
+          <button type="submit" value="cancel" class="secundario-verde">Cancelar</button>
+          <button type="submit" value="ok" class="primario">Leer documento</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <!-- Diálogo para acciones manuales -->
+    <dialog id="dlg-manual">
+      <form method="dialog" class="manual">
+        <h3>Acciones manuales</h3>
+        <p class="nota">Estas acciones solicitan confirmación y quedan registradas en la bitácora del sistema.</p>
+
+        <fieldset>
+          <legend>Reprogramar entrega (respaldo de Ventas)</legend>
+          <div class="rejilla">
+            <label>N° de OC <input id="rp-oc" placeholder="ej. 2393"></label>
+            <label>Nueva fecha <input id="rp-fecha" type="date"></label>
+          </div>
+          <div class="rejilla">
+            <label>Acordado por <input id="rp-por" placeholder="Nombre o área"></label>
+            <label>Motivo (opcional) <input id="rp-motivo" placeholder="Detalle breve"></label>
+          </div>
+          <div class="acciones">
+            <button type="button" class="primario" data-accion="reprogramar">Registrar reprogramación</button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Registrar compra a proveedor</legend>
+          <div class="rejilla">
+            <label>Proveedor (nombre o RUC) <input id="cp-prov" placeholder="Proveedor"></label>
+            <label>Producto <input id="cp-prod" list="lista-productos" placeholder="ID o descripción"></label>
+          </div>
+          <div class="rejilla">
+            <label>Cantidad <input id="cp-cant" type="number" min="1" placeholder="0"></label>
+            <label>Fecha prometida <input id="cp-fecha" type="date"></label>
+          </div>
+          <div class="acciones">
+            <button type="button" class="primario" data-accion="compra">Registrar compra</button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Marcar recepción de compra</legend>
+          <div class="rejilla">
+            <label>N° de compra <input id="rc-id" type="number" placeholder="ID de compra"></label>
+            <label>Fecha de recepción <input id="rc-fecha" type="date"></label>
+          </div>
+          <div class="acciones">
+            <button type="button" class="primario" data-accion="recepcion">Registrar recepción</button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Simulador de Ventas (demo)</legend>
+          <div class="rejilla">
+            <label>N° de OC <input id="sv-oc" placeholder="ej. 2393"></label>
+            <label>Nueva fecha <input id="sv-fecha" type="date"></label>
+          </div>
+          <div class="acciones">
+            <button type="button" class="secundario-verde" data-accion="simular">Enviar «pedido_reprogramado»</button>
+          </div>
+        </fieldset>
+
+        <menu>
+          <button type="submit" value="cancel" class="secundario">Cerrar</button>
+        </menu>
+      </form>
+    </dialog>
+  </main>
+
+  <footer>
+    <span>SEGCAL · Agente de Logística</span>
+    <span>GE703 · Grupo 3 · SmartClic sigue siendo el sistema oficial</span>
+  </footer>
+
+  <script src="/static/app.js"></script>
 </body>
 </html>
