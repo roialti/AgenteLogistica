@@ -6,11 +6,33 @@ saldo OC vs guía y revisión de datos de la guía.
 import re
 import unicodedata
 from datetime import date, timedelta
+from decimal import Decimal
 
 ESTADO_PENDIENTE = "Pendiente de despacho"
 ESTADO_PARCIAL = "Despacho parcial"
 ESTADO_COMPLETO = "Despachado completo"
 ESTADO_VENCIDO = "Vencido sin despacho"
+
+
+def cantidad_despachable(saldo, disponible):
+    return max(min(float(saldo or 0), float(disponible or 0)), 0)
+
+
+def validar_despacho(items, saldos, disponibles):
+    """Valida estrictamente cantidades contra saldo y stock disponible por clave."""
+    acumuladas = {}
+    for item in items:
+        clave = (str(item.get("id_producto", "")).strip(), normalizar(item.get("descripcion")))
+        cantidad = float(item.get("cantidad", 0) or 0)
+        if cantidad <= 0:
+            raise ValueError("La cantidad despachada debe ser mayor que cero.")
+        acumuladas[clave] = acumuladas.get(clave, 0) + cantidad
+        total = acumuladas[clave]
+        if total > float(saldos.get(clave, 0) or 0):
+            raise ValueError(f"La cantidad supera el saldo de {clave[0]} {item.get('descripcion')}.")
+        if total > float(disponibles.get(clave, 0) or 0):
+            raise ValueError(f"La cantidad supera el disponible de {clave[0]} {item.get('descripcion')}.")
+    return True
 
 
 # ---------------------------------------------------------------- utilidades
@@ -182,6 +204,70 @@ def evaluar_compra(hoy: date, fecha_entrega: date, plazo_dias: int, disponible: 
     else:
         res = "Ya no llega a tiempo"
     return {"resultado": res, "fecha_limite": limite, "llegada_mas_temprana": llegada}
+
+
+def cantidad_a_comprar(saldo, disponible, en_transito):
+    """Cantidad pendiente de comprar, después de descontar disponible y tránsito."""
+    return max(float(saldo or 0) - max(float(disponible or 0), 0) - float(en_transito or 0), 0)
+
+
+def fecha_llegada_propuesta(hoy, plazo_dias, fecha_prometida_en_transito=None):
+    """Fecha estimada: promesa del tránsito que cubre el faltante o plazo del proveedor."""
+    if fecha_prometida_en_transito:
+        return a_fecha(fecha_prometida_en_transito)
+    return a_fecha(hoy) + timedelta(days=int(plazo_dias or 0))
+
+
+def producto_exacto(id_producto, descripcion, candidatos):
+    """Encuentra inventario por la clave completa (ID y descripción normalizada)."""
+    id_buscado = str(id_producto or "").strip()
+    descripcion_buscada = normalizar(descripcion)
+    return next((c for c in candidatos
+                 if str(c.get("id_producto", "")).strip() == id_buscado
+                 and normalizar(c.get("descripcion")) == descripcion_buscada), None)
+
+
+def abastecimiento_en_riesgo(riesgos, fecha_vigente, fecha_propuesta, llegadas_articulos=None):
+    """Indica si la propuesta excede la entrega o hay saldo sin proveedor/inventario identificado."""
+    vigente, propuesta = a_fecha(fecha_vigente), a_fecha(fecha_propuesta)
+    if propuesta and vigente and propuesta > vigente:
+        return True
+    llegadas_articulos = llegadas_articulos or {}
+    for r in riesgos:
+        if r.get("resultado") not in ("Sin proveedor registrado", "Sin datos de inventario"):
+            continue
+        clave = (str(r.get("id_producto", "")).strip(), normalizar(r.get("descripcion")))
+        llegada = a_fecha(llegadas_articulos.get(clave))
+        if llegada is None or (vigente and llegada > vigente):
+            return True
+    return False
+
+
+def texto_articulos_faltantes(articulos):
+    """Formatea los faltantes del evento sin decimales innecesarios."""
+    def cantidad(valor):
+        return format(Decimal(str(valor or 0)).normalize(), "f")
+
+    return ", ".join(
+        f"{i['id_producto']} {i['descripcion']} ({cantidad(i['faltante'])}"
+        + (f", llega {f(i['fecha_llegada'])}" if i.get("fecha_llegada") else "") + ")"
+        for i in articulos
+    ) or "ninguno"
+
+
+def fecha_completa_abastecimiento(llegadas, articulos_sin_datos=0, articulos_sin_llegada=0):
+    """Máxima llegada conocida; sin datos de inventario se omiten de la estimación."""
+    if articulos_sin_llegada:
+        return None
+    fechas = [fecha for valor in llegadas if (fecha := a_fecha(valor)) is not None]
+    return max(fechas) if fechas else None
+
+
+def fecha_posterior_a_entrega(fecha_propuesta, fecha_entrega_vigente):
+    """Indica si la fecha estimada completa supera la entrega vigente."""
+    propuesta = a_fecha(fecha_propuesta)
+    vigente = a_fecha(fecha_entrega_vigente)
+    return bool(propuesta and vigente and propuesta > vigente)
 
 
 # ------------------------------------------------- revisión de la guía (F4)

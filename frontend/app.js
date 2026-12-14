@@ -52,6 +52,127 @@ async function api(url, opciones) {
 const post = (url, data) =>
   api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
 
+function fechaInput(fecha) {
+  const p = String(fecha || "").split("/");
+  return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : "";
+}
+
+function burbujaPlan(data, oc) {
+  const form = (data.tablas?.[0]?.filas || []).filter((f) => Number(f[7]) > 0).map((f, i) => `
+    <div class="nota">
+      <b>${esc(f[0])} ${esc(f[1])}</b>
+      <label>Proveedor <input data-compra="proveedor-${i}" value="${esc(f[6])}"></label>
+      <label>Fecha prometida <input type="date" data-compra="fecha-${i}" value="${fechaInput(f[8])}"></label>
+      <label>Cantidad <input type="number" min="0.01" step="any" data-compra="cantidad-${i}" value="${esc(f[7])}"></label>
+      <button type="button" class="chip" data-compra-enviar="${i}" data-id="${esc(f[0])}" data-desc="${esc(f[1])}">Registrar compra</button>
+    </div>`).join("");
+  const b = burbuja("bot", renderResp(data) + (data.tablas?.length ? `
+    <div class="acciones-abast">${form || "<div class='nota'>No hay cantidad adicional sugerida para comprar.</div>"}
+    <button type="button" class="chip" data-abast-aviso data-oc="${esc(oc)}">Avisar a Ventas</button></div>` : ""));
+
+  b.querySelectorAll("[data-compra-enviar]").forEach((btn) => btn.addEventListener("click", async () => {
+    const i = btn.dataset.compraEnviar;
+    const proveedor = b.querySelector(`[data-compra="proveedor-${i}"]`).value.trim();
+    const fecha = b.querySelector(`[data-compra="fecha-${i}"]`).value;
+    const cantidad = b.querySelector(`[data-compra="cantidad-${i}"]`).value;
+    if (!proveedor || !fecha || Number(cantidad) <= 0) {
+      burbuja("sistema", "Completa proveedor, fecha prometida y una cantidad mayor que cero.");
+      return;
+    }
+    btn.disabled = true;
+    try {
+      const r = await post("/api/compras", { oc, proveedor, id_producto: btn.dataset.id, descripcion: btn.dataset.desc, cantidad, fecha_prometida: fecha });
+      burbuja("sistema", "✔ " + esc(r.mensaje));
+      const actual = await api(`/api/tag/plan_abastecimiento?oc=${encodeURIComponent(oc)}`);
+      burbujaPlan(actual, oc);
+    } catch (err) {
+      btn.disabled = false;
+      burbuja("sistema", "⚠ " + esc(err.message));
+    }
+  }));
+
+  b.querySelector("[data-abast-aviso]")?.addEventListener("click", async (e) => {
+    e.currentTarget.disabled = true;
+    const espera = burbujaEscribiendo("Preparando aviso para Ventas");
+    try {
+      const r = await post("/api/abastecimiento/avisar_ventas", { oc: e.currentTarget.dataset.oc });
+      espera.remove();
+      if (r.estado === "sin_riesgo") {
+        burbuja("bot", esc("Ningún artículo está en riesgo para la fecha vigente; no se generó aviso."));
+        return;
+      }
+      const aviso = burbuja("bot", `<div class="nota"><b>${esc(r.mensaje)}</b><br>${esc(r.texto)}<br>Evento: ${esc(r.id_evento)}</div>
+        <button type="button" class="chip" data-copiar-aviso>Copiar</button><span data-estado-copia></span>`);
+      aviso.querySelector("[data-copiar-aviso]").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(r.texto);
+          aviso.querySelector("[data-estado-copia]").textContent = " Texto copiado.";
+        } catch {
+          aviso.querySelector("[data-estado-copia]").textContent = " No se pudo copiar; selecciona el texto visible.";
+        }
+      });
+    } catch (err) {
+      espera.remove();
+      e.currentTarget.disabled = false;
+      burbuja("sistema", "⚠ " + esc(err.message));
+    }
+  });
+}
+
+function burbujaDespacho(data) {
+  const filas = (data.items || []).map((it, i) => `
+    <tr data-despacho-item="${i}"><td>${esc(it.id_producto)}</td><td>${esc(it.descripcion)}</td>
+      <td>${esc(it.saldo)}</td><td>${esc(it.disponible ?? 0)}</td>
+      <td><input type="number" min="0" max="${Number(it.disponible) || 0}" step="any" value="${Number(it.cantidad_propuesta) || 0}" data-despacho-cantidad="${i}" aria-label="Cantidad a despachar"></td></tr>`).join("");
+  const sinStock = (data.items || []).filter((it) => !Number(it.disponible)).map((it) => `<div class="nota">${esc(it.id_producto)} ${esc(it.descripcion)}: Sin stock: coordinar abastecimiento</div>`).join("");
+  const b = burbuja("bot", `<h4>Registrar despacho · OC ${esc(data.oc)}</h4>
+    <div class="tabla-ancha"><table><thead><tr><th>ID</th><th>Artículo</th><th>Saldo</th><th>Disponible</th><th>Cantidad a despachar</th></tr></thead><tbody>${filas}</tbody></table></div>
+    ${sinStock}<div class="nota">Fecha de traslado, placa y conductor</div>
+    <label>Fecha de traslado <input type="date" data-despacho-fecha></label>
+    <label>Placa <input data-despacho-placa maxlength="30"></label>
+    <label>Conductor <input data-despacho-conductor maxlength="120"></label>
+    <button type="button" class="chip" data-despacho-confirmar>Confirmar despacho</button><div data-despacho-error class="nota"></div>`);
+
+  b.querySelectorAll("[data-despacho-cantidad]").forEach((input) => input.addEventListener("input", () => {
+    const max = Number(input.max) || 0;
+    if (Number(input.value) > max) input.value = String(max);
+    if (Number(input.value) < 0) input.value = "0";
+  }));
+  b.querySelector("[data-despacho-confirmar]").addEventListener("click", async (e) => {
+    const boton = e.currentTarget;
+    const items = (data.items || []).map((it, i) => ({ ...it, cantidad: Number(b.querySelector(`[data-despacho-cantidad="${i}"]`).value) })).filter((it) => it.cantidad > 0);
+    if (!items.length) {
+      b.querySelector("[data-despacho-error]").textContent = "Indica al menos una cantidad mayor que cero.";
+      return;
+    }
+    boton.disabled = true;
+    b.querySelector("[data-despacho-error]").textContent = "";
+    try {
+      const r = await post("/api/despachos/confirmar", {
+        oc: data.oc, items,
+        fecha_traslado: b.querySelector("[data-despacho-fecha]").value,
+        placa: b.querySelector("[data-despacho-placa]").value.trim(),
+        conductor: b.querySelector("[data-despacho-conductor]").value.trim(),
+      });
+      const saldo = (r.saldo || []).map((s) => [s.id_producto, s.descripcion, s.saldo]);
+      const htmlSaldo = `<div class="tabla-ancha"><table><thead><tr><th>ID</th><th>Artículo</th><th>Saldo restante</th></tr></thead><tbody>${saldo.map((s) => `<tr>${s.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+      const bResultado = burbuja("bot", `<h4>Despacho confirmado</h4><p>Guía: <b>${esc(r.id_guia)}</b><br>Estado nuevo de la OC: <b>${esc(r.estado)}</b></p>${htmlSaldo}
+        <p><a class="desc" href="/api/despachos/${encodeURIComponent(r.id_guia)}/excel">⬇ Descargar guía (Excel)</a></p>
+        ${r.saldo_pendiente ? `<div class="nota">Quedó saldo pendiente</div><button type="button" class="chip" data-ver-plan="${esc(data.oc)}">Ver plan de abastecimiento</button>` : ""}`);
+      bResultado.querySelector("[data-ver-plan]")?.addEventListener("click", async (ev) => {
+        ev.currentTarget.disabled = true;
+        try { burbujaPlan(await api(`/api/tag/plan_abastecimiento?oc=${encodeURIComponent(data.oc)}`), data.oc); }
+        catch (err) { ev.currentTarget.disabled = false; burbuja("sistema", "⚠ " + esc(err.message)); }
+      });
+      boton.textContent = "Despacho confirmado";
+    } catch (err) {
+      boton.disabled = false;
+      b.querySelector("[data-despacho-error]").textContent = err.message;
+      burbuja("sistema", "⚠ " + esc(err.message));
+    }
+  });
+}
+
 // ---------- Render genérico de respuestas de herramientas ----------
 function tabla(t) {
   const ths = t.columnas.map((c) => `<th>${esc(c)}</th>`).join("");
@@ -105,7 +226,7 @@ document.querySelectorAll("#tags [data-tag]").forEach((b) =>
     const pide = b.dataset.pide;
     let q = "";
     if (pide) {
-      $("#titulo-pedir").textContent = pide === "oc" ? "Consultar orden de compra" : "Consultar producto";
+      $("#titulo-pedir").textContent = pide === "oc" ? (tag === "registrar_despacho" ? "Registrar despacho" : "Consultar orden de compra") : "Consultar producto";
       $("#lbl-pedir").textContent = pide === "oc" ? "Número de OC (ej. 2393)" : "Producto (ID o descripción)";
       $("#valor-pedir").value = "";
       dlgPedir.showModal();
@@ -123,9 +244,13 @@ document.querySelectorAll("#tags [data-tag]").forEach((b) =>
       const url =
         `/api/tag/${tag}` +
         (pide === "oc" ? `?oc=${encodeURIComponent(q)}` : pide === "producto" ? `?producto=${encodeURIComponent(q)}` : "");
-      const data = await api(url);
+      const data = tag === "registrar_despacho" ? await post("/api/despachos/preparar", { oc: q }) : await api(url);
       espera.remove();
-      burbuja("bot", renderResp(data));
+      if (tag === "registrar_despacho") {
+        burbujaDespacho(data);
+      }
+      else if (tag === "plan_abastecimiento") burbujaPlan(data, q);
+      else burbuja("bot", renderResp(data));
     } catch (err) {
       espera.remove();
       burbuja("sistema", "⚠ " + esc(err.message));

@@ -104,6 +104,21 @@ def comprometido(pedidos, inv, excluir_orden=None, hasta_fecha=None):
     return comp
 
 
+def disponibilidad_pedido(p, pedidos, inv):
+    """Mapa de disponibilidad para artículos con saldo, usando prioridad de entregas."""
+    comp = comprometido(pedidos, inv, excluir_orden=p["id_orden"], hasta_fecha=p["fecha_vigente"])
+    resultado = {}
+    for saldo in p["saldo"]:
+        clave = (str(saldo["id_producto"]).strip(), reglas.normalizar(saldo["descripcion"]))
+        fila = reglas.producto_exacto(saldo["id_producto"], saldo["descripcion"], inv)
+        if fila is None:
+            resultado[clave] = None
+        else:
+            k = (fila["id_producto"], fila["descripcion"])
+            resultado[clave] = max(float(fila["stock_actual"]) - comp.get(k, 0), 0)
+    return resultado
+
+
 def resolver_orden(conn, texto: str):
     """Acepta '2393', 'OC 2393' o '2026-002393' y devuelve el id_orden (o None)."""
     texto = (texto or "").strip()

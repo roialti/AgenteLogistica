@@ -129,3 +129,17 @@ CREATE TABLE IF NOT EXISTS eventos (
     detalle    TEXT,
     fecha_hora TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE compras_proveedor ADD COLUMN IF NOT EXISTS id_orden TEXT;
+ALTER TABLE guias ADD COLUMN IF NOT EXISTS origen TEXT NOT NULL DEFAULT 'pdf';
+CREATE TABLE IF NOT EXISTS movimientos_inventario (
+    id SERIAL PRIMARY KEY,
+    fecha TIMESTAMP NOT NULL DEFAULT now(),
+    id_producto TEXT NOT NULL,
+    descripcion TEXT NOT NULL,
+    cantidad NUMERIC NOT NULL,
+    tipo TEXT NOT NULL,
+    id_orden TEXT,
+    id_guia TEXT,
+    usuario TEXT
+);

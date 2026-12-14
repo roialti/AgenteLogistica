@@ -317,6 +317,15 @@ button { font: inherit; cursor: pointer; }
   border-color: #92be9a;
   background: var(--verde-suave);
 }
+.chip:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+  transform: none;
+}
+.chip:disabled:hover {
+  border-color: #c7d9c8;
+  background: #fff;
+}
 .chip.chip-acento {
   border-color: var(--verde);
   color: #fff;

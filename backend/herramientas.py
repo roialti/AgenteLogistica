@@ -281,6 +281,73 @@ def riesgo_de_pedido(numero_oc: str) -> dict:
               nota=None if filas else "No hay saldo pendiente: nada que evaluar.")
 
 
+def plan_abastecimiento(numero_oc: str) -> dict:
+    """Propone abastecimiento de una OC; es una consulta de solo lectura."""
+    hoy = config.hoy()
+    with conexion() as conn:
+        id_orden = datos.resolver_orden(conn, numero_oc)
+        if not id_orden:
+            return _r("Pedido no encontrado", nota=f"No existe una OC «{numero_oc}».")
+        pedidos = datos.cargar_pedidos(conn, hoy)
+        inv = datos.cargar_inventario(conn)
+        compras = conn.execute("SELECT * FROM compras_proveedor WHERE fecha_recepcion IS NULL").fetchall()
+    p = next(x for x in pedidos if x["id_orden"] == id_orden)
+    disponibilidad = datos.disponibilidad_pedido(p, pedidos, inv)
+    filas, llegadas = [], []
+    sin_datos = 0
+    sin_llegada = 0
+    for s in p["saldo"]:
+        if s["saldo"] <= 0:
+            continue
+        item, _ = reglas.emparejar(s["id_producto"], s["descripcion"], inv)
+        if item is None:
+            sin_datos += 1
+            filas.append([s["id_producto"], s["descripcion"], n(s["saldo"]), "Sin datos de inventario", "—", "—", "—", 0, "—", "—"])
+            continue
+        clave = (item["id_producto"], item["descripcion"])
+        disponible = disponibilidad.get((str(s["id_producto"]).strip(), reglas.normalizar(s["descripcion"])), 0) or 0
+        en_transito = sum(float(c["cantidad"]) for c in compras if (c["id_producto"], c["descripcion"]) == clave)
+        faltante = max(float(s["saldo"]) - disponible, 0)
+        provs = sorted(item["proveedores"], key=lambda x: x["plazo_dias"])
+        prov = provs[0] if provs else None
+        transito_cubre = en_transito >= faltante and faltante > 0
+        promesas = [c["fecha_prometida"] for c in compras if (c["id_producto"], c["descripcion"]) == clave]
+        cantidad = reglas.cantidad_a_comprar(s["saldo"], disponible, en_transito)
+        if faltante <= 0:
+            llegada = hoy
+        elif transito_cubre and promesas:
+            acumulado = 0.0
+            llegada = None
+            for compra in sorted((c for c in compras if (c["id_producto"], c["descripcion"]) == clave),
+                                 key=lambda c: c["fecha_prometida"]):
+                acumulado += float(compra["cantidad"])
+                if acumulado >= faltante:
+                    llegada = compra["fecha_prometida"]
+                    break
+        elif prov:
+            llegada_proveedor = reglas.fecha_llegada_propuesta(hoy, prov["plazo_dias"])
+            llegada = max([llegada_proveedor, *promesas]) if promesas else llegada_proveedor
+        else:
+            llegada = None
+        filas.append([s["id_producto"], s["descripcion"], n(s["saldo"]), n(disponible), n(en_transito), n(faltante),
+                      prov["nombre"] if prov else "Sin proveedor", n(cantidad), reglas.f(llegada) if llegada else "Sin proveedor",
+                      "Sí" if llegada and llegada <= p["fecha_vigente"] else "No"])
+        if llegada:
+            llegadas.append(llegada)
+        else:
+            sin_llegada += 1
+    cols = ["ID", "Descripción", "Saldo", "Disponible", "En tránsito", "No cubierto por stock", "Proveedor sugerido", "Por comprar", "Llegada propuesta", "Llega a fecha vigente"]
+    fecha_completa = reglas.fecha_completa_abastecimiento(llegadas, sin_datos, sin_llegada)
+    resumen = {"Entrega vigente": p["fecha_vigente"], "Fecha más temprana de pedido completo": fecha_completa}
+    nota = (f"Fecha más temprana de pedido completo: {reglas.f(fecha_completa)}." if fecha_completa
+            else "Fecha más temprana de pedido completo: sin estimación.")
+    if sin_datos:
+        nota += f" {sin_datos} artículo(s) sin datos, no incluidos en la estimación."
+    return _r(f"Plan de abastecimiento {id_orden}", resumen=resumen,
+              tablas=[_tabla("Artículos con saldo", cols, filas)] if filas else None,
+              nota=nota if filas else "No hay saldo pendiente: nada que abastecer.")
+
+
 def reposicion_por_proveedor() -> dict:
     """Productos bajo el mínimo agrupados por proveedor, con fecha estimada de llegada (hoy + plazo) y lo ya pedido en tránsito."""
     hoy = config.hoy()
@@ -428,7 +495,7 @@ def lista_contingencia() -> dict:
 # Lista que se entrega a Gemini (solo lectura)
 HERRAMIENTAS = [
     listar_pedidos, listar_guias, consultar_pedido, ver_alertas, agenda_del_dia, consultar_producto,
-    stock_bajo, riesgo_de_pedido, reposicion_por_proveedor, compras_en_transito, desempeno_proveedores,
+    stock_bajo, riesgo_de_pedido, plan_abastecimiento, reposicion_por_proveedor, compras_en_transito, desempeno_proveedores,
     calidad_de_datos, indicadores_servicio, consulta_disponibilidad, lista_contingencia,
 ]
 
@@ -436,6 +503,6 @@ HERRAMIENTAS = [
 TAGS = {
     "pedidos": listar_pedidos, "guias": listar_guias, "alertas": ver_alertas, "agenda": agenda_del_dia,
     "stock_bajo": stock_bajo, "reposicion": reposicion_por_proveedor, "transito": compras_en_transito,
-    "contingencia": lista_contingencia, "pedido": consultar_pedido, "producto": consultar_producto,
+    "contingencia": lista_contingencia, "pedido": consultar_pedido, "plan_abastecimiento": plan_abastecimiento, "producto": consultar_producto,
     "indicadores": indicadores_servicio, "proveedores": desempeno_proveedores, "calidad": calidad_de_datos,
 }

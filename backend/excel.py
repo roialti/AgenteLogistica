@@ -105,11 +105,26 @@ def excel_guia(d: dict) -> bytes:
     wb = Workbook()
     ws = wb.active
     ws.title = "Guía de Remisión"
+    leyenda = "GUÍA INTERNA - NO REEMPLAZA LA GUÍA DE REMISIÓN OFICIAL DE SMARTCLIC"
+    if d.get("origen") == "manual":
+        ws.merge_cells("A1:I1")
+        ws["A1"] = leyenda
+        ws["A1"].font = Font(name="Arial", size=12, bold=True, color="FFFFFF")
+        ws["A1"].fill = PatternFill("solid", fgColor="A6362B")
+        ws["A1"].alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        ws.row_dimensions[1].height = 32
     cols = ["ID GUIA", "ID ORDEN", "CLIENTE RUC", "NOMBRE CLIENTE", "ID PRODUCTO", "CANTIDAD", "UNIDAD",
             "DESCRIPCIÓN PRODUCTO", "FECHA ENTREGA"]
-    _encabezado(ws, 1, cols)
+    fila_enc = 3 if d.get("origen") == "manual" else 1
+    _encabezado(ws, fila_enc, cols)
+    meta = [("FECHA DE TRASLADO", d.get("fecha_traslado")), ("PLACA", d.get("placa")), ("CONDUCTOR", d.get("conductor"))]
+    if d.get("origen") == "manual":
+        for i, (etiqueta, valor) in enumerate(meta, 1):
+            ws.cell(row=2, column=i * 3 - 2, value=etiqueta).font = FUENTE_B
+            ws.cell(row=2, column=i * 3 - 1, value=str(valor or "—")).font = FUENTE
     cab = set(d.get("dudosos", []))
-    for i, it in enumerate(d["items"], 2):
+    fila_inicio = fila_enc + 1
+    for i, it in enumerate(d["items"], fila_inicio):
         dud = set(it.get("dudosos", []))
         _celda(ws, i, 1, d["id_guia"], "id_guia" in cab, texto=True)
         _celda(ws, i, 2, d.get("id_orden"), "id_orden" in cab, texto=True)
@@ -120,7 +135,7 @@ def excel_guia(d: dict) -> bytes:
         _celda(ws, i, 7, it.get("unidad"), "unidad" in dud)
         _celda(ws, i, 8, it["descripcion"], "descripcion" in dud, ajustar=True)
         _celda(ws, i, 9, reglas.a_fecha(d.get("fecha_traslado")), "fecha_traslado" in cab, formato="DD/MM/YYYY")
-    ult = len(d["items"]) + 1
+    ult = len(d["items"]) + fila_enc
     r = ult + 2
     notas = [
         f"Remitente: {d.get('remitente_nombre') or '—'} · RUC {d.get('remitente_ruc') or '—'}.",
@@ -131,8 +146,8 @@ def excel_guia(d: dict) -> bytes:
     for n in notas:
         ws.cell(row=r, column=1, value=n).font = NOTA
         r += 1
-    ws.freeze_panes = "A2"
-    ws.auto_filter.ref = f"A1:I{ult}"
+    ws.freeze_panes = f"A{fila_enc + 1}"
+    ws.auto_filter.ref = f"A{fila_enc}:I{ult}"
     _ajustar(ws, [17, 15, 14, 32, 14, 10, 10, 65, 14])
     return _bytes(wb)
 
